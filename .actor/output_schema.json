@@ -1,0 +1,26 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Squarespace Store Auditor Output",
+  "description": "Structured Squarespace store audits, detected apps/pixels, and full product catalog records.",
+  "type": "object",
+  "properties": {
+    "overview": {
+      "type": "string",
+      "title": "All Audit & Product Records",
+      "description": "Combined overview of audited Squarespace stores and extracted products.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    },
+    "stores": {
+      "type": "string",
+      "title": "Store Audits Summary",
+      "description": "Store metadata, Squarespace version, detected apps & pixels, contact emails, and catalog analytics.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=stores"
+    },
+    "products": {
+      "type": "string",
+      "title": "Products Catalog",
+      "description": "Extracted product records with variant pricing, discounts, and stock availability.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=products"
+    }
+  }
+}
