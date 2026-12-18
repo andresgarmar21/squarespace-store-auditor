@@ -57,8 +57,10 @@ try {
     const customShopPaths = Array.isArray(input.customShopPaths)
         ? input.customShopPaths.map((p) => String(p).trim()).filter(Boolean)
         : [];
+    const crawlContactPage = input.crawlContactPage ?? true;
     const onlyInStock = Boolean(input.onlyInStock);
     const includeVariants = input.includeVariants ?? true;
+    const includeDescription = input.includeDescription ?? true;
     const requestDelayMs = input.requestDelayMs ?? 400;
 
     const fetchCatalog = outputMode !== 'summary_only' || maxProductsPerStore !== 0;
@@ -66,6 +68,7 @@ try {
     log.info(`Starting Squarespace Store Auditor for ${uniqueUrls.length} unique store(s)`, {
         outputMode,
         maxProductsPerStore,
+        crawlContactPage,
         customShopPaths,
         onlyInStock,
     });
@@ -87,8 +90,10 @@ try {
                     ? Math.min(maxProductsPerStore || 250, 250)
                     : maxProductsPerStore,
             customShopPaths,
+            crawlContactPage,
             onlyInStock,
             includeVariants,
+            includeDescription,
             requestDelayMs,
             fetchCatalog,
         });
@@ -132,6 +137,7 @@ try {
             isSquarespace: summary.isSquarespace,
             version: summary.squarespaceVersion,
             appsDetected: summary.detectedAppsCount,
+            emailsFound: summary.contactEmails.length,
             shopCollections: summary.shopCollectionsFound,
             productsExtracted: products.length,
         });

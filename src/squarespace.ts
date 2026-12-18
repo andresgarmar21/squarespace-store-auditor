@@ -1,7 +1,16 @@
 import { log } from 'apify';
-import { analyzeSquarespaceHomepage, isShopLikeSlug, normalizePath } from './detectors.js';
+import {
+    analyzeSquarespaceHomepage,
+    extractContactsFromHtml,
+    isShopLikeSlug,
+    mergeSocialLinks,
+    normalizePath,
+    stripHtml,
+} from './detectors.js';
 import type {
+    AgencyLeadInsights,
     CatalogAnalytics,
+    DetectedApp,
     NormalizedVariant,
     ProductRecord,
     StoreAuditSummary,
@@ -93,15 +102,16 @@ async function fetchJsonSafe(url: string): Promise<Record<string, unknown> | nul
     }
 }
 
+function withFormatJson(rawUrl: string, origin: string): string {
+    const resolved = new URL(rawUrl, origin);
+    resolved.searchParams.set('format', 'json');
+    return resolved.toString();
+}
+
 function round2(value: number): number {
     return Math.round(value * 100) / 100;
 }
 
-/**
- * Parses Squarespace price representations:
- * - Money object: { value: "24.00", currency: "USD" }
- * - Integer cents: 2400 -> 24.00
- */
 function parseSquarespacePrice(moneyObj: unknown, centsFallback: unknown): number | null {
     if (moneyObj && typeof moneyObj === 'object') {
         const val = (moneyObj as Record<string, unknown>).value;
@@ -182,7 +192,6 @@ function extractVariants(item: Record<string, unknown>): NormalizedVariant[] {
                 discountPercent = round2(((regularPrice - salePrice) / regularPrice) * 100);
             }
 
-            // Stock fields differ slightly between 7.0 and 7.1
             const stockObj = (v.stock && typeof v.stock === 'object' ? v.stock : null) as Record<string, unknown> | null;
             const unlimitedStock = Boolean(v.unlimited ?? stockObj?.unlimited ?? false);
             const qtyRaw = v.qtyInStock ?? stockObj?.quantity;
@@ -199,8 +208,12 @@ function extractVariants(item: Record<string, unknown>): NormalizedVariant[] {
                 }
             }
 
+            const attrValues = Object.values(attributes);
+            const title = attrValues.length > 0 ? attrValues.join(' / ') : 'Default';
+
             return {
                 id: String(v.id ?? `v-${idx}`),
+                title,
                 sku: typeof v.sku === 'string' && v.sku.trim() ? v.sku.trim() : null,
                 attributes,
                 price: regularPrice,
@@ -222,6 +235,7 @@ export function normalizeSquarespaceProduct(
     collectionPath: string,
     currency: string | null,
     includeVariants: boolean,
+    includeDescription: boolean,
 ): ProductRecord {
     const sc = (item.structuredContent && typeof item.structuredContent === 'object'
         ? item.structuredContent
@@ -229,7 +243,6 @@ export function normalizeSquarespaceProduct(
 
     const variants = extractVariants(item);
 
-    // Fallback currency from first variant if homepage did not expose one
     let resolvedCurrency = currency;
     if (!resolvedCurrency) {
         const rawVars = Array.isArray(sc?.variants) ? sc.variants : Array.isArray(item.variants) ? item.variants : [];
@@ -250,7 +263,6 @@ export function normalizeSquarespaceProduct(
         if (v.discountPercent !== null && v.discountPercent > 0) discounts.push(v.discountPercent);
     }
 
-    // Fallback for products without variants array
     if (effectivePrices.length === 0) {
         const basePrice = parseSquarespacePrice(item.priceMoney, item.price);
         const salePrice = item.onSale ? parseSquarespacePrice(item.salePriceMoney, item.salePrice) : null;
@@ -299,7 +311,7 @@ export function normalizeSquarespaceProduct(
     const slug = typeof item.urlId === 'string' ? item.urlId : fullUrl.split('/').filter(Boolean).pop() || String(item.id || '');
     const productUrl = fullUrl.startsWith('http')
         ? fullUrl
-        : `${origin}${fullUrl.startsWith('/') ? fullUrl : `${collectionPath}/${slug}`}`;
+        : `${origin}${fullUrl.startsWith('/') ? fullUrl : `${collectionPath === '/' ? '' : collectionPath}/${slug}`}`;
 
     const categories = Array.isArray(item.categories)
         ? item.categories.map((c) => String(c).trim()).filter(Boolean)
@@ -330,10 +342,20 @@ export function normalizeSquarespaceProduct(
         inStockVariantCount,
         totalStockQuantity,
         primaryImage: imageUrls[0] || null,
+        allImages: imageUrls,
         imageCount: imageUrls.length,
         addedAt: parseIsoTimestamp(item.addedOn ?? item.publishOn),
         updatedAt: parseIsoTimestamp(item.updatedOn),
     };
+
+    if (includeDescription) {
+        const rawDesc =
+            (typeof item.excerpt === 'string' && item.excerpt.trim()) ||
+            (typeof item.body === 'string' && item.body.trim()) ||
+            '';
+        const cleanDesc = rawDesc ? stripHtml(rawDesc) : null;
+        record.description = cleanDesc ? cleanDesc.slice(0, 2000) : null;
+    }
 
     if (includeVariants) {
         record.variants = variants;
@@ -408,6 +430,77 @@ export function computeCatalogAnalytics(products: ProductRecord[]): CatalogAnaly
     };
 }
 
+function buildAgencyLeadInsights(params: {
+    squarespaceVersion: string | null;
+    detectedApps: DetectedApp[];
+    totalProducts: number;
+    catalogAccessible: boolean;
+    contactEmails: string[];
+    phoneNumbers: string[];
+    hasBlog: boolean;
+    hasScheduling: boolean;
+    hasMemberAreas: boolean;
+    hasSubscriptions: boolean;
+    catalogAnalytics: CatalogAnalytics | null;
+}): AgencyLeadInsights {
+    const isLegacySquarespace70 = params.squarespaceVersion === '7.0';
+    const appNames = new Set(params.detectedApps.map((a) => a.name));
+    const categories = new Set(params.detectedApps.map((a) => a.category));
+
+    let estimatedCatalogTier: AgencyLeadInsights['estimatedCatalogTier'] = 'none';
+    if (params.totalProducts >= 500) estimatedCatalogTier = 'enterprise (500+)';
+    else if (params.totalProducts >= 100) estimatedCatalogTier = 'large (100-500)';
+    else if (params.totalProducts >= 25) estimatedCatalogTier = 'medium (25-100)';
+    else if (params.totalProducts > 0) estimatedCatalogTier = 'small (<25)';
+
+    const missingHighValueTools: string[] = [];
+    const outreachHooks: string[] = [];
+
+    if (isLegacySquarespace70) {
+        outreachHooks.push('Running legacy Squarespace 7.0 — prime candidate for 7.1 redesign or Shopify migration.');
+    }
+    if (!appNames.has('Google Analytics 4') && !appNames.has('Google Tag Manager')) {
+        missingHighValueTools.push('No GA4 or Google Tag Manager detected');
+    }
+    if (!appNames.has('Meta / Facebook Pixel') && !appNames.has('TikTok Pixel')) {
+        missingHighValueTools.push('No paid social tracking pixel (Meta/TikTok) detected');
+    }
+    if (!appNames.has('Klaviyo') && !appNames.has('Mailchimp') && !appNames.has('Omnisend') && !appNames.has('Flodesk')) {
+        missingHighValueTools.push('No dedicated Email/SMS CRM (Klaviyo/Mailchimp/Omnisend) detected');
+        if (params.catalogAccessible) {
+            outreachHooks.push('Active e-commerce store with no dedicated email marketing CRM detected.');
+        }
+    }
+    if (!appNames.has('Judge.me') && !appNames.has('Yotpo') && !appNames.has('Trustpilot') && !appNames.has('Stamped.io')) {
+        missingHighValueTools.push('No third-party product reviews widget detected');
+    }
+    if (!categories.has('Customer Support')) {
+        missingHighValueTools.push('No live chat or helpdesk widget detected');
+    }
+    if (params.totalProducts >= 50) {
+        outreachHooks.push(`Catalog has ${params.totalProducts}+ products — strong Shopify migration or CRO prospect.`);
+    }
+    if (params.catalogAnalytics && params.catalogAnalytics.inStockPercent < 80) {
+        outreachHooks.push(
+            `${round2(100 - params.catalogAnalytics.inStockPercent)}% of extracted products are currently out of stock (inventory/back-in-stock alerts opportunity).`,
+        );
+    }
+
+    return {
+        isLegacySquarespace70,
+        estimatedCatalogTier,
+        hasEcommerceStore: params.catalogAccessible || params.totalProducts > 0,
+        hasContactEmail: params.contactEmails.length > 0,
+        hasPhone: params.phoneNumbers.length > 0,
+        hasBlog: params.hasBlog,
+        hasScheduling: params.hasScheduling,
+        hasMemberAreas: params.hasMemberAreas,
+        hasSubscriptions: params.hasSubscriptions,
+        missingHighValueTools,
+        outreachHooks,
+    };
+}
+
 async function discoverPathsFromSitemap(origin: string): Promise<string[]> {
     try {
         const res = await fetchWithRetry(`${origin}/sitemap.xml`, 2, 12000);
@@ -434,7 +527,6 @@ async function discoverPathsFromSitemap(origin: string): Promise<string[]> {
             }
         }
 
-        // Top-level prefixes that contain multiple child URLs (e.g., /shop/item-1, /shop/item-2)
         const rankedPrefixes = Array.from(pathCounts.entries())
             .filter(([prefix]) => !/^\/(blog|news|journal|events|about|contact|pages|tag|category)/i.test(prefix))
             .sort((a, b) => b[1] - a[1])
@@ -450,8 +542,10 @@ async function discoverPathsFromSitemap(origin: string): Promise<string[]> {
 export interface AuditStoreOptions {
     maxProductsPerStore: number;
     customShopPaths: string[];
+    crawlContactPage: boolean;
     onlyInStock: boolean;
     includeVariants: boolean;
+    includeDescription: boolean;
     requestDelayMs: number;
     fetchCatalog: boolean;
 }
@@ -489,13 +583,43 @@ export async function auditSquarespaceStore(
         const homeJson = await fetchJsonSafe(`${origin}/?format=json`);
         const homeAudit = analyzeSquarespaceHomepage(html, homeRes.headers, homeJson);
 
+        // Optional lightweight contact-page enrichment when no email was found on homepage
+        const emailSet = new Set<string>(homeAudit.contactEmails);
+        const phoneSet = new Set<string>(homeAudit.phoneNumbers);
+        let socialLinks = { ...homeAudit.socialLinks };
+        let contactPageChecked: string | null = null;
+
+        if (options.crawlContactPage && emailSet.size === 0) {
+            const contactCandidates = Array.from(
+                new Set([...homeAudit.contactPageCandidates, '/contact', '/contact-us', '/about']),
+            ).slice(0, 3);
+
+            for (const cPath of contactCandidates) {
+                try {
+                    const cUrl = `${origin}${cPath}`;
+                    const cRes = await fetchWithRetry(cUrl, 1, 10000);
+                    if (!cRes.ok) continue;
+                    const cType = (cRes.headers.get('content-type') || '').toLowerCase();
+                    if (!cType.includes('text/html')) continue;
+                    const cHtml = await cRes.text();
+                    contactPageChecked = cPath;
+                    const extra = extractContactsFromHtml(cHtml);
+                    for (const em of extra.emails) emailSet.add(em);
+                    for (const ph of extra.phones) phoneSet.add(ph);
+                    socialLinks = mergeSocialLinks(socialLinks, extra.socialLinks);
+                    if (emailSet.size > 0) break;
+                } catch {
+                    // Ignore unreachable contact paths
+                }
+            }
+        }
+
         const products: ProductRecord[] = [];
         const seenProductIds = new Set<string>();
         const shopCollectionsFound: string[] = [];
         let catalogAccessible = false;
 
         if (options.fetchCatalog) {
-            // Build prioritized list of candidate shop collection paths
             const candidateSet = new Set<string>();
             if (normalized.initialPath) {
                 candidateSet.add(normalized.initialPath);
@@ -505,7 +629,6 @@ export async function auditSquarespaceStore(
                     candidateSet.add(normalizePath(customPath));
                 }
             }
-            // Check if the homepage itself is a product collection
             const homeCollection = (homeJson?.collection && typeof homeJson.collection === 'object'
                 ? homeJson.collection
                 : null) as Record<string, unknown> | null;
@@ -532,7 +655,7 @@ export async function auditSquarespaceStore(
                     if (checkedPaths.has(shopPath)) continue;
                     checkedPaths.add(shopPath);
 
-                    let nextUrl: string | null = `${origin}${shopPath}?format=json`;
+                    let nextUrl: string | null = withFormatJson(shopPath, origin);
                     let pageNum = 0;
                     const maxPagesPerCollection = 40;
                     let collectionAddedProducts = false;
@@ -580,6 +703,7 @@ export async function auditSquarespaceStore(
                                 shopPath,
                                 homeAudit.currency,
                                 options.includeVariants,
+                                options.includeDescription,
                             );
 
                             if (seenProductIds.has(product.productId)) continue;
@@ -601,13 +725,12 @@ export async function auditSquarespaceStore(
                         if (newInPage === 0 || !pagination?.nextPage) {
                             nextUrl = null;
                         } else if (typeof pagination.nextPageUrl === 'string' && pagination.nextPageUrl) {
-                            const rawNext = pagination.nextPageUrl;
-                            const sep = rawNext.includes('?') ? '&' : '?';
-                            nextUrl = rawNext.startsWith('http')
-                                ? `${rawNext}${sep}format=json`
-                                : `${origin}${rawNext.startsWith('/') ? rawNext : `/${rawNext}`}${sep}format=json`;
+                            nextUrl = withFormatJson(pagination.nextPageUrl, origin);
                         } else if (pagination.nextPageOffset !== undefined && pagination.nextPageOffset !== null) {
-                            nextUrl = `${origin}${shopPath}?offset=${encodeURIComponent(String(pagination.nextPageOffset))}&format=json`;
+                            const offsetUrl = new URL(shopPath, origin);
+                            offsetUrl.searchParams.set('offset', String(pagination.nextPageOffset));
+                            offsetUrl.searchParams.set('format', 'json');
+                            nextUrl = offsetUrl.toString();
                         } else {
                             nextUrl = null;
                         }
@@ -623,10 +746,8 @@ export async function auditSquarespaceStore(
                 }
             };
 
-            // Pass 1: prioritized navigation, custom paths, homepage, and standard shop slugs
             await scanCandidatePaths(Array.from(candidateSet).slice(0, 10));
 
-            // Pass 2: if no store collection found yet, discover custom slugs via sitemap.xml + extra fallbacks
             if (shopCollectionsFound.length === 0 && products.length < effectiveLimit) {
                 const sitemapPaths = await discoverPathsFromSitemap(origin);
                 const pass2Paths = Array.from(new Set([...sitemapPaths, ...FALLBACK_SHOP_PATHS])).slice(0, 10);
@@ -636,6 +757,25 @@ export async function auditSquarespaceStore(
 
         const resolvedCurrency = homeAudit.currency || products.find((p) => p.currency)?.currency || null;
         const isSquarespaceFinal = homeAudit.isSquarespace || catalogAccessible;
+        const contactEmails = Array.from(emailSet).slice(0, 10);
+        const phoneNumbers = Array.from(phoneSet).slice(0, 5);
+        const catalogAnalytics = products.length > 0 ? computeCatalogAnalytics(products) : null;
+
+        const agencyLeadInsights = isSquarespaceFinal
+            ? buildAgencyLeadInsights({
+                  squarespaceVersion: homeAudit.squarespaceVersion,
+                  detectedApps: homeAudit.detectedApps,
+                  totalProducts: products.length,
+                  catalogAccessible,
+                  contactEmails,
+                  phoneNumbers,
+                  hasBlog: homeAudit.hasBlog,
+                  hasScheduling: homeAudit.hasScheduling,
+                  hasMemberAreas: homeAudit.hasMemberAreas,
+                  hasSubscriptions: homeAudit.hasSubscriptions,
+                  catalogAnalytics,
+              })
+            : null;
 
         const summary: StoreAuditSummary = {
             recordType: 'store_summary',
@@ -645,21 +785,26 @@ export async function auditSquarespaceStore(
             isSquarespace: isSquarespaceFinal,
             squarespaceSignals: homeAudit.squarespaceSignals,
             squarespaceVersion: homeAudit.squarespaceVersion,
+            templateId: homeAudit.templateId,
             siteId: homeAudit.siteId,
             title: homeAudit.title,
             metaDescription: homeAudit.metaDescription,
             currency: resolvedCurrency,
             country: homeAudit.country,
+            city: homeAudit.city,
             timeZone: homeAudit.timeZone,
-            contactEmails: homeAudit.contactEmails,
-            socialLinks: homeAudit.socialLinks,
+            contactEmails,
+            phoneNumbers,
+            contactPageChecked,
+            socialLinks,
             detectedAppsCount: homeAudit.detectedApps.length,
             detectedApps: homeAudit.detectedApps,
             detectedAppsByCategory: homeAudit.detectedAppsByCategory,
             shopCollectionsFound,
             catalogAccessible,
             totalProductsExtracted: products.length,
-            catalogAnalytics: products.length > 0 ? computeCatalogAnalytics(products) : null,
+            catalogAnalytics,
+            agencyLeadInsights,
             error: null,
         };
 
@@ -675,13 +820,17 @@ export async function auditSquarespaceStore(
             isSquarespace: false,
             squarespaceSignals: [],
             squarespaceVersion: null,
+            templateId: null,
             siteId: null,
             title: null,
             metaDescription: null,
             currency: null,
             country: null,
+            city: null,
             timeZone: null,
             contactEmails: [],
+            phoneNumbers: [],
+            contactPageChecked: null,
             socialLinks: {},
             detectedAppsCount: 0,
             detectedApps: [],
@@ -690,6 +839,7 @@ export async function auditSquarespaceStore(
             catalogAccessible: false,
             totalProductsExtracted: 0,
             catalogAnalytics: null,
+            agencyLeadInsights: null,
             error: message,
         };
         return { summary, products: [] };

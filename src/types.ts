@@ -5,8 +5,10 @@ export interface ActorInput {
     outputMode?: OutputMode;
     maxProductsPerStore?: number;
     customShopPaths?: string[];
+    crawlContactPage?: boolean;
     onlyInStock?: boolean;
     includeVariants?: boolean;
+    includeDescription?: boolean;
     requestDelayMs?: number;
 }
 
@@ -32,6 +34,20 @@ export interface SocialLinks {
     linkedin?: string;
 }
 
+export interface AgencyLeadInsights {
+    isLegacySquarespace70: boolean;
+    estimatedCatalogTier: 'none' | 'small (<25)' | 'medium (25-100)' | 'large (100-500)' | 'enterprise (500+)';
+    hasEcommerceStore: boolean;
+    hasContactEmail: boolean;
+    hasPhone: boolean;
+    hasBlog: boolean;
+    hasScheduling: boolean;
+    hasMemberAreas: boolean;
+    hasSubscriptions: boolean;
+    missingHighValueTools: string[];
+    outreachHooks: string[];
+}
+
 export interface CatalogAnalytics {
     totalProductsExtracted: number;
     inStockCount: number;
@@ -55,13 +71,17 @@ export interface StoreAuditSummary {
     isSquarespace: boolean;
     squarespaceSignals: string[];
     squarespaceVersion: string | null;
+    templateId: string | null;
     siteId: string | null;
     title: string | null;
     metaDescription: string | null;
     currency: string | null;
     country: string | null;
+    city: string | null;
     timeZone: string | null;
     contactEmails: string[];
+    phoneNumbers: string[];
+    contactPageChecked: string | null;
     socialLinks: SocialLinks;
     detectedAppsCount: number;
     detectedApps: DetectedApp[];
@@ -70,11 +90,13 @@ export interface StoreAuditSummary {
     catalogAccessible: boolean;
     totalProductsExtracted: number;
     catalogAnalytics: CatalogAnalytics | null;
+    agencyLeadInsights: AgencyLeadInsights | null;
     error: string | null;
 }
 
 export interface NormalizedVariant {
     id: string;
+    title: string;
     sku: string | null;
     attributes: Record<string, string>;
     price: number | null;
@@ -95,6 +117,7 @@ export interface ProductRecord {
     slug: string;
     title: string;
     url: string;
+    description?: string | null;
     productType: string | null;
     categories: string[];
     tags: string[];
@@ -109,6 +132,7 @@ export interface ProductRecord {
     inStockVariantCount: number;
     totalStockQuantity: number | null;
     primaryImage: string | null;
+    allImages: string[];
     imageCount: number;
     addedAt: string | null;
     updatedAt: string | null;
