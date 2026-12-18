@@ -1,0 +1,133 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "recordType": {
+        "type": "string",
+        "enum": ["store_summary", "product"]
+      },
+      "storeDomain": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": ["recordType", "storeDomain", "url"],
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Overview",
+      "transformation": {
+        "fields": [
+          "recordType",
+          "storeDomain",
+          "title",
+          "isSquarespace",
+          "squarespaceVersion",
+          "currency",
+          "minPrice",
+          "maxPrice",
+          "maxDiscountPercent",
+          "available",
+          "totalProductsExtracted",
+          "detectedAppsCount",
+          "url"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "recordType": { "label": "Type", "format": "text" },
+          "storeDomain": { "label": "Store", "format": "text" },
+          "title": { "label": "Title", "format": "text" },
+          "isSquarespace": { "label": "Squarespace?", "format": "boolean" },
+          "squarespaceVersion": { "label": "Version", "format": "text" },
+          "currency": { "label": "Currency", "format": "text" },
+          "minPrice": { "label": "Min Price", "format": "number" },
+          "maxPrice": { "label": "Max Price", "format": "number" },
+          "maxDiscountPercent": { "label": "Discount %", "format": "number" },
+          "available": { "label": "In Stock", "format": "boolean" },
+          "totalProductsExtracted": { "label": "Products", "format": "number" },
+          "detectedAppsCount": { "label": "Apps", "format": "number" },
+          "url": { "label": "URL", "format": "link" }
+        }
+      }
+    },
+    "stores": {
+      "title": "Store Audits",
+      "transformation": {
+        "fields": [
+          "storeDomain",
+          "isSquarespace",
+          "squarespaceVersion",
+          "title",
+          "currency",
+          "country",
+          "detectedAppsCount",
+          "shopCollectionsFound",
+          "totalProductsExtracted",
+          "contactEmails",
+          "url",
+          "error"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "storeDomain": { "label": "Store", "format": "text" },
+          "isSquarespace": { "label": "Squarespace?", "format": "boolean" },
+          "squarespaceVersion": { "label": "SQSP Ver", "format": "text" },
+          "title": { "label": "Store Title", "format": "text" },
+          "currency": { "label": "Currency", "format": "text" },
+          "country": { "label": "Country", "format": "text" },
+          "detectedAppsCount": { "label": "Apps", "format": "number" },
+          "shopCollectionsFound": { "label": "Shop Paths", "format": "array" },
+          "totalProductsExtracted": { "label": "Products", "format": "number" },
+          "contactEmails": { "label": "Emails", "format": "array" },
+          "url": { "label": "URL", "format": "link" },
+          "error": { "label": "Error", "format": "text" }
+        }
+      }
+    },
+    "products": {
+      "title": "Products Catalog",
+      "transformation": {
+        "fields": [
+          "storeDomain",
+          "title",
+          "productType",
+          "categories",
+          "currency",
+          "minPrice",
+          "maxPrice",
+          "maxDiscountPercent",
+          "available",
+          "variantCount",
+          "primaryImage",
+          "url"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "storeDomain": { "label": "Store", "format": "text" },
+          "title": { "label": "Product", "format": "text" },
+          "productType": { "label": "Type", "format": "text" },
+          "categories": { "label": "Categories", "format": "array" },
+          "currency": { "label": "Currency", "format": "text" },
+          "minPrice": { "label": "Min Price", "format": "number" },
+          "maxPrice": { "label": "Max Price", "format": "number" },
+          "maxDiscountPercent": { "label": "Discount %", "format": "number" },
+          "available": { "label": "In Stock", "format": "boolean" },
+          "variantCount": { "label": "Variants", "format": "number" },
+          "primaryImage": { "label": "Image", "format": "image" },
+          "url": { "label": "Product URL", "format": "link" }
+        }
+      }
+    }
+  }
+}
