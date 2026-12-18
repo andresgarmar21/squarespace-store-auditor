@@ -1,0 +1,17 @@
+{
+  "actorSpecification": 1,
+  "name": "squarespace-store-auditor",
+  "title": "Squarespace Store Auditor, Tech Stack & Product Catalog Extractor",
+  "description": "Audit any Squarespace 7.0 or 7.1 store in seconds: detect 45+ integrations, pixels & payment tools, auto-discover shop pages, extract full product catalogs with variant pricing & stock, and get store-level analytics.",
+  "version": "1.0",
+  "dockerfile": "../Dockerfile",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
+  "defaultRunOptions": {
+    "memoryMbytes": 512,
+    "timeoutSecs": 1800
+  }
+}
