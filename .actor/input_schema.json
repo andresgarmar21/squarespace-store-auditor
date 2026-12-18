@@ -1,0 +1,70 @@
+{
+  "title": "Squarespace Store Auditor Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "storeUrls": {
+      "title": "Squarespace Store URLs or Domains",
+      "type": "array",
+      "description": "List of Squarespace store domains or URLs to audit (e.g., https://www.thegoodtrade.com or https://example.com/shop).",
+      "editor": "stringList",
+      "items": {
+        "type": "string"
+      },
+      "prefill": ["https://www.supernaturalkitchen.com"],
+      "minItems": 1
+    },
+    "outputMode": {
+      "title": "Output Mode",
+      "type": "string",
+      "description": "Choose whether to output store audit summaries, individual products, or both.",
+      "editor": "select",
+      "enum": ["both", "summary_only", "products_only"],
+      "enumTitles": [
+        "Store Audit Summary + Products",
+        "Store Audit Summary Only (Fastest)",
+        "Products Catalog Only (Flat Table)"
+      ],
+      "default": "both"
+    },
+    "maxProductsPerStore": {
+      "title": "Max Products per Store",
+      "type": "integer",
+      "description": "Maximum number of products to extract per store. Set to 0 for unlimited (capped safely at 10,000).",
+      "default": 250,
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "customShopPaths": {
+      "title": "Optional Custom Shop Paths",
+      "type": "array",
+      "description": "Optional store collection paths to check first (e.g., /shop, /merch, /collections). Leave empty for automatic discovery.",
+      "editor": "stringList",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "onlyInStock": {
+      "title": "Only In-Stock Products",
+      "type": "boolean",
+      "description": "When enabled, excludes products where all variants are out of stock.",
+      "default": false
+    },
+    "includeVariants": {
+      "title": "Include Full Variants Array",
+      "type": "boolean",
+      "description": "Include every variant's SKU, attributes, price, sale price, and stock quantity inside each product record.",
+      "default": true
+    },
+    "requestDelayMs": {
+      "title": "Delay Between Requests (ms)",
+      "type": "integer",
+      "description": "Polite delay between collection/pagination requests to avoid store rate limits.",
+      "default": 400,
+      "minimum": 0,
+      "maximum": 10000
+    }
+  },
+  "required": ["storeUrls"]
+}
