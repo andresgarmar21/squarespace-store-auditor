@@ -1,9 +1,9 @@
 {
   "actorSpecification": 1,
   "name": "squarespace-store-auditor",
-  "title": "Squarespace Store Auditor, Tech Stack & Product Catalog Extractor",
-  "description": "Audit any Squarespace 7.0 or 7.1 store in seconds: detect 45+ integrations, pixels & payment tools, auto-discover shop pages, extract full product catalogs with variant pricing & stock, and get store-level analytics.",
-  "version": "1.0",
+  "title": "Squarespace Store Auditor, Tech Stack, Contacts & Product Catalog Extractor",
+  "description": "Audit any Squarespace 7.0 or 7.1 store in seconds: detect 65+ apps, pixels & payment tools, crawl /contact for emails & phones, spot legacy 7.0 migration leads, and extract full product catalogs with descriptions, images, variant pricing & stock.",
+  "version": "1.1",
   "dockerfile": "../Dockerfile",
   "input": "./input_schema.json",
   "output": "./output_schema.json",
