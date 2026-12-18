@@ -35,6 +35,7 @@
           "available",
           "totalProductsExtracted",
           "detectedAppsCount",
+          "contactEmails",
           "url"
         ]
       },
@@ -53,12 +54,13 @@
           "available": { "label": "In Stock", "format": "boolean" },
           "totalProductsExtracted": { "label": "Products", "format": "number" },
           "detectedAppsCount": { "label": "Apps", "format": "number" },
+          "contactEmails": { "label": "Emails", "format": "array" },
           "url": { "label": "URL", "format": "link" }
         }
       }
     },
     "stores": {
-      "title": "Store Audits",
+      "title": "Store Audits & Lead Intel",
       "transformation": {
         "fields": [
           "storeDomain",
@@ -71,6 +73,7 @@
           "shopCollectionsFound",
           "totalProductsExtracted",
           "contactEmails",
+          "phoneNumbers",
           "url",
           "error"
         ]
@@ -88,6 +91,7 @@
           "shopCollectionsFound": { "label": "Shop Paths", "format": "array" },
           "totalProductsExtracted": { "label": "Products", "format": "number" },
           "contactEmails": { "label": "Emails", "format": "array" },
+          "phoneNumbers": { "label": "Phones", "format": "array" },
           "url": { "label": "URL", "format": "link" },
           "error": { "label": "Error", "format": "text" }
         }
