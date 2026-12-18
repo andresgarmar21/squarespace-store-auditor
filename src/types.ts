@@ -1,0 +1,116 @@
+export type OutputMode = 'both' | 'summary_only' | 'products_only';
+
+export interface ActorInput {
+    storeUrls: string[];
+    outputMode?: OutputMode;
+    maxProductsPerStore?: number;
+    customShopPaths?: string[];
+    onlyInStock?: boolean;
+    includeVariants?: boolean;
+    requestDelayMs?: number;
+}
+
+export interface DetectedApp {
+    name: string;
+    category:
+        | 'Analytics & Pixels'
+        | 'Email & Marketing'
+        | 'Booking & Scheduling'
+        | 'Payments & BNPL'
+        | 'Commerce & Extensions'
+        | 'Customer Support'
+        | 'Compliance & Privacy';
+}
+
+export interface SocialLinks {
+    instagram?: string;
+    tiktok?: string;
+    facebook?: string;
+    twitter?: string;
+    youtube?: string;
+    pinterest?: string;
+    linkedin?: string;
+}
+
+export interface CatalogAnalytics {
+    totalProductsExtracted: number;
+    inStockCount: number;
+    inStockPercent: number;
+    onSaleCount: number;
+    onSalePercent: number;
+    averagePrice: number | null;
+    minPrice: number | null;
+    maxPrice: number | null;
+    averageDiscountPercent: number | null;
+    topCategories: Array<{ name: string; count: number }>;
+    topTags: Array<{ name: string; count: number }>;
+    newestProductDate: string | null;
+}
+
+export interface StoreAuditSummary {
+    recordType: 'store_summary';
+    storeDomain: string;
+    url: string;
+    auditedAt: string;
+    isSquarespace: boolean;
+    squarespaceSignals: string[];
+    squarespaceVersion: string | null;
+    siteId: string | null;
+    title: string | null;
+    metaDescription: string | null;
+    currency: string | null;
+    country: string | null;
+    timeZone: string | null;
+    contactEmails: string[];
+    socialLinks: SocialLinks;
+    detectedAppsCount: number;
+    detectedApps: DetectedApp[];
+    detectedAppsByCategory: Record<string, string[]>;
+    shopCollectionsFound: string[];
+    catalogAccessible: boolean;
+    totalProductsExtracted: number;
+    catalogAnalytics: CatalogAnalytics | null;
+    error: string | null;
+}
+
+export interface NormalizedVariant {
+    id: string;
+    sku: string | null;
+    attributes: Record<string, string>;
+    price: number | null;
+    salePrice: number | null;
+    effectivePrice: number | null;
+    discountPercent: number | null;
+    onSale: boolean;
+    available: boolean;
+    unlimitedStock: boolean;
+    stockQuantity: number | null;
+}
+
+export interface ProductRecord {
+    recordType: 'product';
+    storeDomain: string;
+    collectionPath: string;
+    productId: string;
+    slug: string;
+    title: string;
+    url: string;
+    productType: string | null;
+    categories: string[];
+    tags: string[];
+    currency: string | null;
+    minPrice: number | null;
+    maxPrice: number | null;
+    compareAtMinPrice: number | null;
+    maxDiscountPercent: number | null;
+    onSale: boolean;
+    available: boolean;
+    variantCount: number;
+    inStockVariantCount: number;
+    totalStockQuantity: number | null;
+    primaryImage: string | null;
+    imageCount: number;
+    addedAt: string | null;
+    updatedAt: string | null;
+    variants?: NormalizedVariant[];
+}
